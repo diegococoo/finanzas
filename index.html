@@ -257,7 +257,7 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--acc);box-sh
 .seg button{border-radius:12px;text-transform:none;letter-spacing:0;font:600 14px 'DM Sans',sans-serif;color:var(--mut)}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 2px 8px rgba(20,20,40,.1)}
 .tx{border:0;border-radius:20px;background:var(--card);box-shadow:var(--sh);padding:12px 14px;margin:8px 0}
-.ico{width:42px;height:42px;border-radius:15px;color:#fff}
+.ico{width:42px;height:42px;border-radius:15px;color:#fff;font-size:20px;line-height:1}
 .item{border:0;border-radius:22px;box-shadow:var(--sh)}
 .bar{height:8px;border-radius:99px;background:var(--line)}.bar i{border-radius:99px}
 .prow{border-bottom:1px solid var(--line)}
@@ -313,6 +313,8 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--acc);box-sh
 <script>
 const CATS_G=['Cenas y comidas','Viajes','Transporte','Regalos','Ropa y moda','Fiesta y ocio','Suscripciones','Cuidado personal','Otros'];
 const CATS_I=['Nómina','Otros ingresos'];
+const CICON={'Cenas y comidas':'🍝','Viajes':'✈️','Transporte':'🚗','Regalos':'🎁','Ropa y moda':'👕','Fiesta y ocio':'🎉','Suscripciones':'📺','Cuidado personal':'💇','Otros':'📦','Nómina':'💶','Otros ingresos':'💰','Alojamiento':'🏨','Comidas':'🍝','Ocio':'🎉','Compras':'🛍️'};
+const cicon=c=>CICON[c]||'•';
 const PAL=['#ff8a3d','#38bdf8','#5b5bf0','#f472b6','#a259ff','#ffb020','#2fc4a0','#ff6b5e','#9aa0b4'];
 const colorOf=c=>PAL[Math.max(0,CATS_G.indexOf(c))%PAL.length];
 const $=s=>document.querySelector(s);
@@ -469,7 +471,7 @@ const fdate=d=>d.slice(8)+'/'+d.slice(5,7);
 function secPend(t){
   const l=pends(t),ing=t==='ingreso';
   let h=`<div class="card"><h2>${ing?'INGRESOS':'GASTOS'} PENDIENTES · ${eur(sumPend(t))}</h2>`;
-  h+=l.map(x=>`<div class="prow"><button class="tx" data-editpend="${esc(x.id)}"><span class="ico" style="background:${ing?'var(--acc)':colorOf(x.cat)}">${esc(String(x.cat).charAt(0))}</span><span class="t"><b>${esc(x.name)}</b><span>${x.acct==='efectivo'?'Efectivo':'Cuenta'} · ${esc(x.cat)}${x.due?' · '+esc(fdate(x.due)):''}</span></span><b class="num">${eur(x.amount)}</b></button><button class="btn sm" data-donepend="${esc(x.id)}">${ing?'Cobrado':'Pagado'}</button></div>`).join('')||`<div class="mini">No hay ${ing?'ingresos':'gastos'} pendientes.</div>`;
+  h+=l.map(x=>`<div class="prow"><button class="tx" data-editpend="${esc(x.id)}"><span class="ico" style="background:${ing?'var(--acc)':colorOf(x.cat)}">${cicon(x.cat)}</span><span class="t"><b>${esc(x.name)}</b><span>${x.acct==='efectivo'?'Efectivo':'Cuenta'} · ${esc(x.cat)}${x.due?' · '+esc(fdate(x.due)):''}</span></span><b class="num">${eur(x.amount)}</b></button><button class="btn sm" data-donepend="${esc(x.id)}">${ing?'Cobrado':'Pagado'}</button></div>`).join('')||`<div class="mini">No hay ${ing?'ingresos':'gastos'} pendientes.</div>`;
   return h+`<div class="acts"><button class="btn sec" data-newpend="${t}">+ Añadir ${ing?'ingreso':'gasto'}</button></div></div>`;
 }
 /* ---------- Previsión ---------- */
@@ -693,12 +695,12 @@ function vViaje(){
   if(pl.ext){
     const real={};all.forEach(t=>{const k=ttOf(t);real[k]=(real[k]||0)+mineOf(t)});
     const rows=TT.map(k=>{const p=(v.reservas||[]).filter(r=>r.tipo===k).reduce((a,r)=>a+r.amount,0)+((v.cats||{})[k]||0),r=real[k]||0;if(!p&&!r)return '';
-      const o=r>p;return `<div style="margin:10px 0"><div class="top" style="display:flex;justify-content:space-between;gap:8px;font-weight:600"><span><span class="dot" style="display:inline-block;margin-right:8px;background:${colorOf(TT_CAT[k])}"></span>${k}</span><span class="num">${eur(r)}${p>0?' / '+eur(p):''}</span></div>${p>0?barHtml(r/p*100,o?'var(--bad)':colorOf(TT_CAT[k]))+`<div class="mini">${o?'Te pasas '+eur(r-p):'Te quedan '+eur(p-r)}</div>`:'<div class="mini">Sin presupuesto</div>'}</div>`}).join('');
+      const o=r>p;return `<div style="margin:10px 0"><div class="top" style="display:flex;justify-content:space-between;gap:8px;font-weight:600"><span><span class="dot" style="display:inline-block;margin-right:8px;background:${colorOf(TT_CAT[k])}"></span>${cicon(k)} ${k}</span><span class="num">${eur(r)}${p>0?' / '+eur(p):''}</span></div>${p>0?barHtml(r/p*100,o?'var(--bad)':colorOf(TT_CAT[k]))+`<div class="mini">${o?'Te pasas '+eur(r-p):'Te quedan '+eur(p-r)}</div>`:'<div class="mini">Sin presupuesto</div>'}</div>`}).join('');
     h+=`<div class="card"><h2>Previsto contra real</h2>${rows}<div class="mini" style="margin-top:6px">Total: ${eur(spent)} de ${eur(plan)}</div></div>`;
   }else h+=`<div class="card"><h2>Presupuesto por tipo</h2><div class="mini">Reparte tu presupuesto en transporte, alojamiento, comidas, ocio y compras para ver previsto contra real.</div><div class="acts"><button class="btn sec" data-editplan="${esc(x.id)}">Definir plan</button></div></div>`;
   // reservas
   const R=v.reservas||[],rp=R.filter(r=>r.paid).reduce((a,r)=>a+r.amount,0),rt=R.reduce((a,r)=>a+r.amount,0);
-  h+=`<div class="card"><h2>Reservas y costes fijos${R.length?' · '+eur(rp)+' de '+eur(rt)+' pagado':''}</h2>${R.map(r=>`<div class="prow"><button class="tx" data-res="${esc(x.id)}|${esc(r.id)}"><span class="ico" style="background:${colorOf(TT_CAT[r.tipo]||'Otros')}">${esc(r.tipo.charAt(0))}</span><span class="t"><b>${esc(r.name)}</b><span>${esc(r.tipo)}</span></span><b class="num">${eur(r.amount)}</b></button><button class="btn sm ${r.paid?'sec':''}" data-respay="${esc(x.id)}|${esc(r.id)}">${r.paid?'Pagado ✓':'Pagar'}</button></div>`).join('')||'<div class="mini">Vuelos, hotel, entradas… Añádelos y márcalos como pagados.</div>'}<div class="acts"><button class="btn sec" data-newres="${esc(x.id)}">+ Añadir reserva</button></div></div>`;
+  h+=`<div class="card"><h2>Reservas y costes fijos${R.length?' · '+eur(rp)+' de '+eur(rt)+' pagado':''}</h2>${R.map(r=>`<div class="prow"><button class="tx" data-res="${esc(x.id)}|${esc(r.id)}"><span class="ico" style="background:${colorOf(TT_CAT[r.tipo]||'Otros')}">${cicon(r.tipo)}</span><span class="t"><b>${esc(r.name)}</b><span>${esc(r.tipo)}</span></span><b class="num">${eur(r.amount)}</b></button><button class="btn sm ${r.paid?'sec':''}" data-respay="${esc(x.id)}|${esc(r.id)}">${r.paid?'Pagado ✓':'Pagar'}</button></div>`).join('')||'<div class="mini">Vuelos, hotel, entradas… Añádelos y márcalos como pagados.</div>'}<div class="acts"><button class="btn sec" data-newres="${esc(x.id)}">+ Añadir reserva</button></div></div>`;
   // efectivo del viaje
   if(v.efectivo>0){
     const ef=all.filter(t=>t.acct==='efectivo'&&!t.nocash).reduce((a,t)=>a+t.amount,0),q=v.efectivo-ef;
@@ -731,7 +733,7 @@ function openQuick(tid,date,editId){
   const tt0=e?ttOf(e):lastTT,by0=e?(e.by||'yo'):'yo',sp0=e?(e.split?'1':'0'):'0',ac0=e?e.acct:'cuenta',am0=e?(e.total!=null?e.total:e.amount):'';
   openSheet(`<h3>${e?'Editar gasto':'Gasto del viaje'}</h3><div class="mini" style="margin:-4px 0 6px">${esc(x.name)}</div>
   <label for="q-a">Importe (€)</label><input id="q-a" inputmode="decimal" placeholder="0,00" value="${am0===''?'':esc(String(am0).replace('.',','))}">
-  <label>Tipo</label><div class="chips" id="q-tt">${TT.map(k=>`<button class="chip ${k===tt0?'on':''}" data-v="${k}">${k}</button>`).join('')}</div>
+  <label>Tipo</label><div class="chips" id="q-tt">${TT.map(k=>`<button class="chip ${k===tt0?'on':''}" data-v="${k}">${cicon(k)} ${k}</button>`).join('')}</div>
   <label>Pago</label>${acctSeg('q-acct',ac0)}
   ${P.length?`<label>Quién ha pagado</label><div class="seg" id="q-by"><button data-v="yo" class="${by0==='yo'?'on':''}">Yo</button>${P.map(p=>`<button data-v="${esc(p)}" class="${by0===p?'on':''}">${esc(p)}</button>`).join('')}</div>
   <label>Reparto</label><div class="seg" id="q-split"><button data-v="0" class="${sp0==='0'?'on':''}">Solo mío</button><button data-v="1" class="${sp0==='1'?'on':''}">Entre todos (${P.length+1})</button></div>`:''}
@@ -787,7 +789,7 @@ function openReserva(tid,rid){
   openSheet(`<h3>${rid?'Editar reserva':'Nueva reserva'}</h3>
   <label for="r-n">Concepto</label><input id="r-n" maxlength="50" placeholder="Vuelo, hotel, entradas…" value="${esc(r.name)}">
   <label for="r-a">Importe (€)</label><input id="r-a" inputmode="decimal" value="${r.amount===''?'':esc(String(r.amount).replace('.',','))}">
-  <label for="r-t">Tipo</label><select id="r-t">${TT.map(k=>`<option ${k===r.tipo?'selected':''}>${k}</option>`).join('')}</select>
+  <label for="r-t">Tipo</label><select id="r-t">${TT.map(k=>`<option value="${k}" ${k===r.tipo?'selected':''}>${cicon(k)} ${k}</option>`).join('')}</select>
   <div class="err" id="r-err"></div>
   <div class="acts">${rid?'<button class="btn danger" id="r-del">Borrar</button>':''}<button class="btn sec" id="r-c">Cancelar</button><button class="btn" id="r-s">Guardar</button></div>`);
   $('#r-c').onclick=closeSheet;
@@ -967,7 +969,7 @@ function donut(by,total){
   const ents=Object.entries(by).sort((a,b)=>b[1]-a[1]);let off=25,segs='';
   for(const [c,v] of ents){const p=v/total*100;segs+=`<circle class="seg" cx="21" cy="21" r="15.9155" fill="none" data-cat="${esc(c)}" data-amt="${esc(eur(v))}" stroke="${colorOf(c)}" stroke-width="6" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${off}"/>`;off-=p}
   const svg=`<svg viewBox="0 0 42 42" role="img" aria-label="Reparto de gastos por categoría"><circle cx="21" cy="21" r="15.9155" fill="none" stroke="var(--line)" stroke-width="6"/>${segs}<text class="dcv" x="21" y="21.5" text-anchor="middle" font-size="4.6" font-weight="700" fill="currentColor">${esc(eur(total))}</text><text class="dcl" x="21" y="26.5" text-anchor="middle" font-size="2.8" fill="var(--mut)">gastado</text></svg>`;
-  const leg=ents.map(([c,v])=>`<div class="leg tap" data-cat="${esc(c)}" data-amt="${esc(eur(v))}" role="button" tabindex="0"><span class="dot" style="background:${colorOf(c)}"></span><span class="n">${esc(c)}<span class="mini" style="display:block">${Math.round(v/total*100)} %</span></span><span class="num" style="white-space:nowrap">${eur(v)}</span></div>`).join('');
+  const leg=ents.map(([c,v])=>`<div class="leg tap" data-cat="${esc(c)}" data-amt="${esc(eur(v))}" role="button" tabindex="0"><span class="dot" style="background:${colorOf(c)}"></span><span class="n">${cicon(c)} ${esc(c)}<span class="mini" style="display:block">${Math.round(v/total*100)} %</span></span><span class="num" style="white-space:nowrap">${eur(v)}</span></div>`).join('');
   return `<div class="donutwrap" data-total="${esc(eur(total))}">${svg}<div class="legs">${leg}</div></div>`;
 }
 function calCard(){
@@ -1022,7 +1024,7 @@ function vResumen(){
 
 /* ---------- Movimientos ---------- */
 const tripName=id=>(viajes().find(v=>v.id===id)||{}).name||'Viaje';
-function txRow(t){const inc=t.type==='ingreso';return `<button class="tx" data-edit="${esc(t.id)}"><span class="ico" style="background:${inc?'var(--acc)':colorOf(t.cat)}">${esc(String(t.cat).charAt(0))}</span><span class="t"><b>${esc(t.cat)}</b><span>${esc(t.note||'')}${t.trip?' · '+esc(tripName(t.trip)):''}</span></span><b class="num ${inc?'pos':''}">${inc?'+':'−'}${eur(t.amount)}</b></button>`}
+function txRow(t){const inc=t.type==='ingreso';return `<button class="tx" data-edit="${esc(t.id)}"><span class="ico" style="background:${inc?'var(--acc)':colorOf(t.cat)}">${cicon(t.cat)}</span><span class="t"><b>${esc(t.cat)}</b><span>${esc(t.note||'')}${t.trip?' · '+esc(tripName(t.trip)):''}</span></span><b class="num ${inc?'pos':''}">${inc?'+':'−'}${eur(t.amount)}</b></button>`}
 function vMovs(){
   const list=txs().filter(t=>t.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
   const imp='<div class="acts" style="margin:12px 0"><button class="btn" data-newtx>+ Nuevo</button><button class="btn sec" data-import>Importar</button></div>';
@@ -1042,7 +1044,7 @@ function vPresu(){
   for(const c of CATS_G){
     const l=limitOf(c),s=by[c]||0;if(l>0){tl+=l;ts+=s}
     const p=l>0?Math.min(100,s/l*100):0,cls=l>0&&s>l?'bad':l>0&&s>=l*.8?'warn':'';
-    h+=`<button class="item" data-budget="${esc(c)}"><div class="top"><span><span class="dot" style="background:${colorOf(c)};display:inline-block;margin-right:8px"></span>${esc(c)}</span><span class="num">${eur(s)}${l>0?' / '+eur(l):''}</span></div>${l>0?`<div class="bar ${cls}"><i style="width:${p}%"></i></div><div class="mini">${s>l?`Te pasas ${eur(s-l)}`:`Te quedan ${eur(l-s)}`}</div>`:'<div class="mini" style="margin-top:6px">Sin límite · toca para fijar uno</div>'}</button>`;
+    h+=`<button class="item" data-budget="${esc(c)}"><div class="top"><span><span class="dot" style="background:${colorOf(c)};display:inline-block;margin-right:8px"></span>${cicon(c)} ${esc(c)}</span><span class="num">${eur(s)}${l>0?' / '+eur(l):''}</span></div>${l>0?`<div class="bar ${cls}"><i style="width:${p}%"></i></div><div class="mini">${s>l?`Te pasas ${eur(s-l)}`:`Te quedan ${eur(l-s)}`}</div>`:'<div class="mini" style="margin-top:6px">Sin límite · toca para fijar uno</div>'}</button>`;
   }
   const top=tl>0?`<div class="card"><h2>PRESUPUESTO TOTAL DEL MES</h2><div class="big num">${eur(ts)} <span class="mini">de ${eur(tl)}</span></div><div class="bar ${ts>tl?'bad':ts>=tl*.8?'warn':''}"><i style="width:${Math.min(100,ts/tl*100)}%"></i></div></div>`:'<div class="card"><h2>PRESUPUESTO MENSUAL</h2><div class="mini">Fija un límite mensual por categoría y verás aquí cuánto te queda. Los límites valen para todos los meses.</div></div>';
   return top+vFijos()+h;
@@ -1111,7 +1113,7 @@ function openApartar(o){
 }
 
 /* ---------- formularios ---------- */
-function catOptions(type,sel){return (type==='ingreso'?CATS_I:CATS_G).map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('')}
+function catOptions(type,sel){return (type==='ingreso'?CATS_I:CATS_G).map(c=>`<option value="${esc(c)}" ${c===sel?'selected':''}>${cicon(c)} ${esc(c)}</option>`).join('')}
 function openTx(id,pre){
   if(id){const d0=docs.get(id);if(d0&&d0.trip&&d0.res)return openReserva(d0.trip,d0.res);if(d0&&d0.trip&&d0.tt)return openQuick(d0.trip,null,id)}
   const t=id?{id,...docs.get(id)}:{type:'gasto',amount:'',cat:'Cenas y comidas',date:month===mk(new Date())?today():month+'-01',note:'',...(pre||{})};
