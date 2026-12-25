@@ -11,3 +11,6 @@ App web de gastos y ahorro en un solo archivo (`index.html`), pensada para el m�
 
 ## Publicar con GitHub Pages
 En Settings > Pages, elige la rama `main` y la carpeta `/ (root)`. Después abre el enlace en el móvil y añádelo a la pantalla de inicio.
+
+## Icono en la pantalla de inicio
+En iPhone: abre la web en Safari, pulsa Compartir y "Añadir a pantalla de inicio". Aparece con el icono azul del anillo y el euro, y se abre a pantalla completa.
