@@ -595,7 +595,7 @@ function vDeudas(){
   const done=all.filter(d=>restante(d)<=0);
   const msg=!all.length?'Apunta lo que debes y lo que te deben.':net>0?'Te deben más de lo que debes.':net<0?'Debes más de lo que te deben.':'Estás en paz.';
   let h=`<div class="card"><h2>Balance de deudas</h2><div class="big num" style="${net>0?'color:var(--ok)':net<0?'color:var(--bad)':''}">${eur(Math.abs(net))}</div><div class="mini">${msg}</div><div class="row" style="margin-top:14px"><div><div class="mini">Debes</div><b class="num neg">${eur(debo)}</b></div><div><div class="mini">Te deben</div><b class="num" style="color:var(--ok)">${eur(med)}</b></div></div></div>`;
-  h+='<div class="acts"><button class="btn sec" data-newdeuda="debo">+ Debo</button><button class="btn" data-newdeuda="medeben">+ Me deben</button></div>';
+  h+='<div class="acts"><button class="btn sec" data-newdeuda="debo">+ Debo</button><button class="btn" data-newdeuda="medeben">+ Me deben</button></div><button class="btn sec" data-newshared style="margin:0 0 10px;width:100%">+ Gasto con otras personas</button>';
   for(const [dir,t,e] of [['debo','Lo que debo','Nada pendiente de pagar.'],['medeben','Lo que me deben','Nadie te debe nada ahora mismo.']]){
     const l=open(dir);h+=`<div class="card"><h2>${t} · ${eur(dir==='debo'?debo:med)}</h2>${l.length?l.map(deuRow).join(''):'<div class="mini">'+e+'</div>'}</div>`;
   }
@@ -643,11 +643,78 @@ function openPagoDeuda(id){
     if(a>r+0.004)return $('#dp-err').textContent='No puede ser más de lo que queda ('+eur(r)+').';
     const ac=acct(),pagos=[...(d.pagos||[]),{d:today(),a,acct:ac}];
     await put(id,{...d,paid:Math.round(((d.paid||0)+a)*100)/100,pagos});
-    if(ac!=='no')await putMany([['t_'+uid(),{kind:'tx',type:debo?'gasto':'ingreso',amount:a,cat:debo?'Otros':'Otros ingresos',date:today(),note:(debo?'Pago a ':'Cobro de ')+d.who,acct:ac,ts:Date.now()}]]);
+    if(ac!=='no')await putMany([['t_'+uid(),{kind:'tx',type:debo?'gasto':'ingreso',amount:a,cat:debo?(d.cat||'Otros'):'Otros ingresos',date:today(),note:(debo?'Pago a ':'Cobro de ')+d.who+(d.concept?' · '+d.concept:''),acct:ac,ts:Date.now()}]]);
     closeSheet();toast(debo?'Pago registrado':'Cobro registrado');
   };
 }
 
+
+/* ---------- Gasto con otras personas ---------- */
+function knownNames(){const o=new Set();deudas().forEach(d=>d.who&&o.add(d.who));[...docs].forEach(([k,d])=>{if(d.kind==='viajex')(d.personas||[]).forEach(n=>o.add(n))});return [...o]}
+const splitNames=t=>{const seen=new Set(),out=[];String(t||'').split(/[,;]+/).map(x=>x.trim()).filter(Boolean).forEach(n=>{const k=n.toLowerCase();if(!seen.has(k)){seen.add(k);out.push(n)}});return out};
+/* compensa una deuda nueva con las abiertas de la otra persona en sentido contrario; devuelve lo compensado */
+async function compensar(who,dirNueva,importe,concepto){
+  const opp=dirNueva==='debo'?'medeben':'debo';let left=importe,tot=0;const ups=[];
+  const l=deudas().filter(d=>d.dir===opp&&(d.who||'').trim().toLowerCase()===who.trim().toLowerCase()&&restante(d)>0).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  for(const d of l){if(left<=0.004)break;const a=Math.min(left,restante(d));left=r2(left-a);tot=r2(tot+a);
+    const {id,...rest}=d;ups.push([id,{...rest,paid:r2((d.paid||0)+a),pagos:[...(d.pagos||[]),{d:today(),a,acct:'no',note:'Compensado con: '+concepto}]}])}
+  if(ups.length)await putMany(ups);
+  return tot;
+}
+function openCompartido(){
+  const names=knownNames(),canon=n=>names.find(k=>k.toLowerCase()===n.toLowerCase())||n;
+  openSheet(`<h3>Gasto con otras personas</h3>
+  <label for="s-n">Concepto</label><input id="s-n" maxlength="60" placeholder="Cena hamburguesa, entradas de cine…">
+  <label for="s-a">Importe total (€)</label><input id="s-a" inputmode="decimal" placeholder="0,00">
+  <label for="s-c">Categoría</label><select id="s-c">${catOptions('gasto','Cenas y comidas')}</select>
+  <label for="s-d">Fecha</label><input id="s-d" type="date" value="${today()}">
+  <label>¿Quién ha pagado?</label><div class="seg" id="s-who"><button data-v="yo" class="on">Yo</button><button data-v="otro">Otra persona</button></div>
+  <div id="s-pw" style="display:none"><label for="s-p">Nombre de quien pagó</label><input id="s-p" list="s-dl" maxlength="40" placeholder="Sergio"><label>¿Esa persona también participa del gasto?</label><div class="seg" id="s-pin"><button data-v="si" class="on">Sí, se reparte</button><button data-v="no">No, es solo mío</button></div></div>
+  <label for="s-o">Otras personas que participan (separadas por comas)</label><input id="s-o" list="s-dl" maxlength="120" placeholder="Ana, Marcos">
+  <datalist id="s-dl">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <div id="s-acw"><label>Lo he pagado con</label>${acctSeg('s-acct','cuenta')}</div>
+  <label>Descontar de lo que ya hay con esa persona</label><div class="seg" id="s-off"><button data-v="si" class="on">Sí</button><button data-v="no">No</button></div>
+  <div class="card" id="s-pre" style="margin:12px 0 0;box-shadow:none;background:var(--acc2)"><div class="mini">Se divide a partes iguales entre todos, tú incluido.</div></div>
+  <div class="err" id="s-err"></div>
+  <div class="acts"><button class="btn sec" id="s-x">Cancelar</button><button class="btn" id="s-s">Guardar</button></div>`);
+  const gpin=bindSeg('s-pin'),gw=bindSeg('s-who'),gac=bindSeg('s-acct'),goff=bindSeg('s-off');
+  const calc=()=>{
+    const tot=parseAmt($('#s-a').value),other=gw()==='otro',p=other?canon(($('#s-p').value||'').trim()):'';
+    const oth=splitNames($('#s-o').value).map(canon).filter(n=>n.toLowerCase()!==p.toLowerCase());
+    const N=1+oth.length+(other&&p&&gpin()==='si'?1:0),sh=tot>0?r2(tot/N):0;
+    return {tot,other,p,oth,N,sh};
+  };
+  const pre=()=>{const c=calc();$('#s-pw').style.display=c.other?'block':'none';$('#s-acw').style.display=c.other?'none':'block';
+    let t='Se divide a partes iguales entre todos, tú incluido.';
+    if(c.tot>0){t=c.other?(c.p?`Tu parte: <b class="num">${eur(c.sh)}</b>. Se apunta que debes ${eur(c.sh)} a ${esc(c.p)}.`:'Escribe quién ha pagado.')
+      :(c.oth.length?`Tu parte: <b class="num">${eur(c.tot-c.sh*c.oth.length)}</b>. ${c.oth.map(n=>esc(n)+' te debe '+eur(c.sh)).join(' · ')}.`:'Añade con quién lo compartes, o apúntalo como gasto normal.')}
+    $('#s-pre').innerHTML='<div class="mini">'+t+'</div>'};
+  ['#s-a','#s-p','#s-o'].forEach(q=>$(q).addEventListener('input',pre));
+  $('#s-who').addEventListener('click',()=>setTimeout(pre,0));$('#s-pin').addEventListener('click',()=>setTimeout(pre,0));
+  $('#s-x').onclick=closeSheet;
+  $('#s-s').onclick=async()=>{
+    const n=$('#s-n').value.trim(),c=calc(),d=$('#s-d').value||today(),cat=$('#s-c').value,off=goff()==='si';
+    if(!n)return $('#s-err').textContent='Pon un concepto.';
+    if(!(c.tot>0))return $('#s-err').textContent='Escribe un importe mayor que 0.';
+    if(c.other&&!c.p)return $('#s-err').textContent='Escribe quién ha pagado.';
+    if(!c.other&&!c.oth.length)return $('#s-err').textContent='Añade con quién lo compartes.';
+    closeSheet();
+    if(c.other){
+      const done=off?await compensar(c.p,'debo',c.sh,n):0;
+      await put('d_'+uid(),{kind:'deuda',dir:'debo',who:c.p,amount:c.sh,paid:done,pagos:done>0?[{d:today(),a:done,acct:'no',note:'Compensado con lo que te debía'}]:[],due:'',note:n,concept:n,cat,date:d});
+      toast(done>=c.sh-0.004?'Compensado con lo que te debía '+c.p:'Apuntado: debes '+eur(c.sh-done)+' a '+c.p);
+    }else{
+      await put('t_'+uid(),{kind:'tx',type:'gasto',amount:c.tot,cat,date:d,note:n+' (compartido)',acct:gac(),ts:Date.now()});
+      let comp=0;
+      for(const w of c.oth){
+        const done=off?await compensar(w,'medeben',c.sh,n):0;comp=r2(comp+done);
+        await put('d_'+uid(),{kind:'deuda',dir:'medeben',who:w,amount:c.sh,paid:done,pagos:done>0?[{d:today(),a:done,acct:'no',note:'Compensado con lo que le debías'}]:[],due:'',note:n,concept:n,cat,date:d});
+      }
+      toast('Apuntado: '+c.oth.length+(c.oth.length===1?' persona te debe ':' personas te deben ')+eur(c.sh)+' c/u');
+    }
+    goTab('deudas');
+  };
+}
 
 /* ---------- Modo viaje ---------- */
 const TT=['Transporte','Alojamiento','Comidas','Ocio','Compras','Otros'];
@@ -1257,7 +1324,7 @@ function openImport(){
 
 /* ---------- eventos ---------- */
 $('#main').addEventListener('click',e=>{
-  const t=e.target.closest('[data-edit],[data-budget],[data-newgoal],[data-editgoal],[data-contrib],[data-import],[data-cfg],[data-fchk],[data-regfijos],[data-editfijos],[data-editviajes],[data-addseed],[data-unregfijos],[data-newpend],[data-editpend],[data-donepend],[data-newtx],[data-day],[data-trip],[data-newdeuda],[data-deuda],[data-gotab],[data-apartar],[data-retirar],[data-asave],[data-apfree],[data-seltrip],[data-qadd],[data-editplan],[data-newres],[data-res],[data-respay],[data-tday],[data-pasar]');if(!t)return;
+  const t=e.target.closest('[data-edit],[data-budget],[data-newgoal],[data-editgoal],[data-contrib],[data-import],[data-cfg],[data-newshared],[data-fchk],[data-regfijos],[data-editfijos],[data-editviajes],[data-addseed],[data-unregfijos],[data-newpend],[data-editpend],[data-donepend],[data-newtx],[data-day],[data-trip],[data-newdeuda],[data-deuda],[data-gotab],[data-apartar],[data-retirar],[data-asave],[data-apfree],[data-seltrip],[data-qadd],[data-editplan],[data-newres],[data-res],[data-respay],[data-tday],[data-pasar]');if(!t)return;
   if('newtx' in t.dataset)openTx();
   else if(t.dataset.day)openDay(t.dataset.day);
   else if(t.dataset.trip){selTrip=t.dataset.trip;goTab('viaje')}
@@ -1273,6 +1340,7 @@ $('#main').addEventListener('click',e=>{
   else if('retirar' in t.dataset)openApartar({mode:'retirar'});
   else if(t.dataset.asave)openApartar({edit:t.dataset.asave});
   else if(t.dataset.apfree)openApartar({amount:t.dataset.apfree});
+  else if('newshared' in t.dataset)openCompartido();
   else if(t.dataset.newdeuda)openDeuda(null,t.dataset.newdeuda);
   else if(t.dataset.deuda)openDeuda(t.dataset.deuda);
   else if(t.dataset.gotab)goTab(t.dataset.gotab);
