@@ -458,11 +458,12 @@ function openCfg(){
 
 /* ---------- Pendientes ---------- */
 const acctSeg=(id,v)=>`<div class="seg" id="${id}"><button data-v="cuenta" class="${v!=='efectivo'?'on':''}">Tarjeta</button><button data-v="efectivo" class="${v==='efectivo'?'on':''}">Efectivo</button></div>`;
-function askAcct(title,cb){
-  openSheet(`<h3>${esc(title)}</h3><div class="mini" style="margin-bottom:12px">¿Cómo lo has pagado?</div>
+function askAcct(title,cb,withDate){
+  openSheet(`<h3>${esc(title)}</h3>${withDate?`<label for="ak-d">Fecha del pago</label><input id="ak-d" type="date" value="${today()}">`:''}<div class="mini" style="margin:12px 0">¿Cómo lo has pagado?</div>
   <div class="acts"><button class="btn" id="ak-c">Tarjeta</button><button class="btn sec" id="ak-e">Efectivo</button></div>
   <div class="acts"><button class="btn sec" id="ak-x">Cancelar</button></div>`);
-  $('#ak-c').onclick=()=>{closeSheet();cb('cuenta')};$('#ak-e').onclick=()=>{closeSheet();cb('efectivo')};$('#ak-x').onclick=closeSheet;
+  const go=ac=>{const d=withDate?($('#ak-d').value||today()):today();closeSheet();cb(ac,d)};
+  $('#ak-c').onclick=()=>go('cuenta');$('#ak-e').onclick=()=>go('efectivo');$('#ak-x').onclick=closeSheet;
 }
 function bindSeg(id){let v=document.querySelector('#'+id+' button.on').dataset.v;$('#'+id).onclick=e=>{const b=e.target.closest('button');if(!b)return;v=b.dataset.v;document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.toggle('on',x===b))};return ()=>v}
 const pends=t=>[...docs].filter(([,d])=>d.kind==='pend'&&d.type===t).map(([id,d])=>({id,...d})).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9'));
@@ -700,7 +701,7 @@ function vViaje(){
   }else h+=`<div class="card"><h2>Presupuesto por tipo</h2><div class="mini">Reparte tu presupuesto en transporte, alojamiento, comidas, ocio y compras para ver previsto contra real.</div><div class="acts"><button class="btn sec" data-editplan="${esc(x.id)}">Definir plan</button></div></div>`;
   // reservas
   const R=v.reservas||[],rp=R.filter(r=>r.paid).reduce((a,r)=>a+r.amount,0),rt=R.reduce((a,r)=>a+r.amount,0);
-  h+=`<div class="card"><h2>Reservas y costes fijos${R.length?' · '+eur(rp)+' de '+eur(rt)+' pagado':''}</h2>${R.map(r=>`<div class="prow"><button class="tx" data-res="${esc(x.id)}|${esc(r.id)}"><span class="ico" style="background:${colorOf(TT_CAT[r.tipo]||'Otros')}">${cicon(r.tipo)}</span><span class="t"><b>${esc(r.name)}</b><span>${esc(r.tipo)}</span></span><b class="num">${eur(r.amount)}</b></button><button class="btn sm ${r.paid?'sec':''}" data-respay="${esc(x.id)}|${esc(r.id)}">${r.paid?'Pagado ✓':'Pagar'}</button></div>`).join('')||'<div class="mini">Vuelos, hotel, entradas… Añádelos y márcalos como pagados.</div>'}<div class="acts"><button class="btn sec" data-newres="${esc(x.id)}">+ Añadir reserva</button></div></div>`;
+  h+=`<div class="card"><h2>Reservas y costes fijos${R.length?' · '+eur(rp)+' de '+eur(rt)+' pagado':''}</h2>${R.map(r=>`<div class="prow"><button class="tx" data-res="${esc(x.id)}|${esc(r.id)}"><span class="ico" style="background:${colorOf(TT_CAT[r.tipo]||'Otros')}">${cicon(r.tipo)}</span><span class="t"><b>${esc(r.name)}</b><span>${esc(r.tipo)}${(()=>{const p=r.paid&&docs.get('r_'+x.id+'_'+r.id);return p?' · pagado el '+esc(fdate(p.date))+(p.acct==='efectivo'?' · efectivo':' · tarjeta'):''})()}</span></span><b class="num">${eur(r.amount)}</b></button><button class="btn sm ${r.paid?'sec':''}" data-respay="${esc(x.id)}|${esc(r.id)}">${r.paid?'Pagado ✓':'Pagar'}</button></div>`).join('')||'<div class="mini">Vuelos, hotel, entradas… Añádelos y márcalos como pagados.</div>'}<div class="acts"><button class="btn sec" data-newres="${esc(x.id)}">+ Añadir reserva</button></div></div>`;
   // efectivo del viaje
   if(v.efectivo>0){
     const ef=all.filter(t=>t.acct==='efectivo'&&!t.nocash).reduce((a,t)=>a+t.amount,0),q=v.efectivo-ef;
@@ -786,20 +787,23 @@ function openPlan(tid){
 }
 function openReserva(tid,rid){
   const v=vx(tid),R=v.reservas||[],r=rid?R.find(q=>q.id===rid):{name:'',amount:'',tipo:'Alojamiento',paid:false};if(!r)return;
+  const ptx=rid&&r.paid?docs.get('r_'+tid+'_'+rid):null;
   openSheet(`<h3>${rid?'Editar reserva':'Nueva reserva'}</h3>
   <label for="r-n">Concepto</label><input id="r-n" maxlength="50" placeholder="Vuelo, hotel, entradas…" value="${esc(r.name)}">
   <label for="r-a">Importe (€)</label><input id="r-a" inputmode="decimal" value="${r.amount===''?'':esc(String(r.amount).replace('.',','))}">
   <label for="r-t">Tipo</label><select id="r-t">${TT.map(k=>`<option value="${k}" ${k===r.tipo?'selected':''}>${cicon(k)} ${k}</option>`).join('')}</select>
+  ${ptx?`<label for="r-d">Fecha del pago</label><input id="r-d" type="date" value="${esc(ptx.date)}"><label>Pagado con</label>${acctSeg('r-acct',ptx.acct)}`:(rid?'<div class="mini" style="margin-top:10px">Aún sin pagar. Pulsa «Pagar» en la lista para elegir la fecha y cómo lo pagas.</div>':'')}
   <div class="err" id="r-err"></div>
   <div class="acts">${rid?'<button class="btn danger" id="r-del">Borrar</button>':''}<button class="btn sec" id="r-c">Cancelar</button><button class="btn" id="r-s">Guardar</button></div>`);
   $('#r-c').onclick=closeSheet;
+  const gacc=ptx?bindSeg('r-acct'):null;
   $('#r-s').onclick=async()=>{
     const n=$('#r-n').value.trim(),a=parseAmt($('#r-a').value),tipo=$('#r-t').value;
     if(!n)return $('#r-err').textContent='Pon un concepto.';
     if(!(a>0))return $('#r-err').textContent='Escribe un importe mayor que 0.';
     const nr={...r,id:rid||'r'+uid(),name:n,amount:r2(a),tipo};
     await put('vx_'+tid,{...v,kind:'viajex',reservas:rid?R.map(q=>q.id===rid?nr:q):[...R,nr]});
-    if(rid&&r.paid){const t=docs.get('r_'+tid+'_'+rid);if(t)await put('r_'+tid+'_'+rid,{...t,amount:nr.amount,total:nr.amount,mine:nr.amount,tt:tipo,cat:TT_CAT[tipo],note:n+' (reserva)'})}
+    if(rid&&r.paid){const t=docs.get('r_'+tid+'_'+rid);if(t)await put('r_'+tid+'_'+rid,{...t,date:$('#r-d').value||t.date,acct:gacc(),amount:nr.amount,total:nr.amount,mine:nr.amount,tt:tipo,cat:TT_CAT[tipo],note:n+' (reserva)'})}
     closeSheet();
   };
   if(rid)$('#r-del').onclick=async()=>{if(!delArm){delArm=true;$('#r-del').textContent='¿Seguro? Pulsa otra vez';return}
@@ -807,10 +811,10 @@ function openReserva(tid,rid){
 }
 async function toggleRes(tid,rid){
   const v=vx(tid),R=v.reservas||[],r=R.find(q=>q.id===rid);if(!r)return;const k='r_'+tid+'_'+rid;
-  if(!r.paid)return askAcct(r.name+' · '+eur(r.amount),async ac=>{
+  if(!r.paid)return askAcct(r.name+' · '+eur(r.amount),async (ac,fd)=>{
     await put('vx_'+tid,{...v,kind:'viajex',reservas:R.map(q=>q.id===rid?{...q,paid:true}:q)});
-    await put(k,{kind:'tx',type:'gasto',trip:tid,tt:r.tipo,cat:TT_CAT[r.tipo]||'Otros',date:today(),note:r.name+' (reserva)',total:r.amount,mine:r.amount,by:'yo',split:false,amount:r.amount,acct:ac,res:rid,ts:Date.now()});toast('Reserva pagada: '+eur(r.amount));
-  });
+    await put(k,{kind:'tx',type:'gasto',trip:tid,tt:r.tipo,cat:TT_CAT[r.tipo]||'Otros',date:fd,note:r.name+' (reserva)',total:r.amount,mine:r.amount,by:'yo',split:false,amount:r.amount,acct:ac,res:rid,ts:Date.now()});toast('Reserva pagada: '+eur(r.amount));
+  },true);
   await put('vx_'+tid,{...v,kind:'viajex',reservas:R.map(q=>q.id===rid?{...q,paid:!q.paid}:q)});
   if(r.paid){if(docs.has(k))await del(k);toast('Reserva sin pagar')}
   else{await put(k,{kind:'tx',type:'gasto',trip:tid,tt:r.tipo,cat:TT_CAT[r.tipo]||'Otros',date:today(),note:r.name+' (reserva)',total:r.amount,mine:r.amount,by:'yo',split:false,amount:r.amount,acct:'cuenta',res:rid,ts:Date.now()});toast('Reserva pagada: '+eur(r.amount))}
